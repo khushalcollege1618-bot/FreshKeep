@@ -1,21 +1,11 @@
-FreshKeep barcode scanner update
 
-Files included:
-- app.py: your existing app.py with the barcode page and Open Food Facts lookup routes added.
-- templates/dashboard.html: adds a Scan barcode action.
-- templates/add_item.html: pre-fills product name, brand and suggested category from barcode lookup.
-- templates/scanner.html: new camera scanner page.
-
-Installation:
-1. Back up your current app.py and templates/dashboard.html and templates/add_item.html.
-2. Replace those files with the matching files in this package.
-3. Add scanner.html to your project's templates folder.
-4. Run: python -m py_compile app.py
-5. Start Flask and open the dashboard, then choose Scan barcode.
-
-Notes:
-- The scanner uses html5-qrcode from a CDN, so the browser needs internet access to load the library.
-- Camera access generally requires localhost or an HTTPS website. Plain HTTP on a phone's LAN IP may be blocked by the browser.
-- Open Food Facts may not have every barcode.
-- Barcode data does not provide the expiry date for your specific package. Continue using the existing OCR/manual expiry fields.
-- No MySQL schema changes are made.
+Flask==3.1.2
+Flask-Bcrypt==1.0.1
+Flask-Login==0.6.3
+Flask-WTF==1.3.0
+mysql-connector-python==9.7.0
+python-dotenv==1.2.2
+requests==2.32.5
+Werkzeug==3.1.3
+WTForms==3.2.2
+gunicorn
