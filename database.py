@@ -1,5 +1,7 @@
 
+import os
 import mysql.connector
+
 from flask import current_app, g
 
 
@@ -8,6 +10,7 @@ from flask import current_app, g
 # ==================================================
 
 SCHEMA = [
+
     """
     CREATE TABLE IF NOT EXISTS users (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -24,8 +27,10 @@ SCHEMA = [
         user_id INT NOT NULL,
         inventory_name VARCHAR(100) NOT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
         UNIQUE KEY unique_user_inventory (user_id, inventory_name),
         INDEX idx_inventory_user (user_id),
+
         CONSTRAINT fk_inventory_user
             FOREIGN KEY (user_id)
             REFERENCES users(id)
@@ -92,7 +97,9 @@ SCHEMA = [
         last_used_at DATETIME NULL,
         expires_at DATETIME NULL,
         revoked_at DATETIME NULL,
+
         INDEX idx_api_tokens_user (user_id),
+
         CONSTRAINT fk_api_token_user
             FOREIGN KEY (user_id)
             REFERENCES users(id)
@@ -112,9 +119,13 @@ class DatabaseConnection:
         self.connection = connection
 
     def execute(self, query, params=None):
+
         cursor = self.connection.cursor(dictionary=True)
+
         query = query.replace("?", "%s")
+
         cursor.execute(query, params or ())
+
         return cursor
 
     def commit(self):
@@ -135,14 +146,43 @@ def get_db():
 
     if "db" not in g:
 
+        # ------------------------------------------
+        # TiDB Cloud CA Certificate
+        # ------------------------------------------
+
+        ca_certificate = os.path.join(
+            current_app.root_path,
+            "certs",
+            "isrgrootx1.pem"
+        )
+
+        if not os.path.isfile(ca_certificate):
+
+            raise FileNotFoundError(
+                f"TiDB Cloud CA certificate not found: "
+                f"{ca_certificate}"
+            )
+
+        # ------------------------------------------
+        # TiDB Cloud Database Connection
+        # ------------------------------------------
+
         connection = mysql.connector.connect(
+
             host=current_app.config["MYSQL_HOST"],
-            port=int(current_app.config.get("MYSQL_PORT", 4000)),
+
+            port=int(
+                current_app.config.get("MYSQL_PORT", 4000)
+            ),
+
             user=current_app.config["MYSQL_USER"],
+
             password=current_app.config["MYSQL_PASSWORD"],
+
             database=current_app.config["MYSQL_DATABASE"],
 
-            # TiDB Cloud TLS security
+            # SSL certificate verification
+            ssl_ca=ca_certificate,
             ssl_verify_cert=True,
             ssl_verify_identity=True,
 
@@ -203,7 +243,8 @@ def add_column_if_missing(
 
 def migrate_database(db):
 
-    # Add columns used by the current application.
+    # Add missing columns without deleting records.
+
     add_column_if_missing(
         db,
         "pantry_items",
@@ -225,7 +266,10 @@ def migrate_database(db):
         "INT NULL"
     )
 
-    # Give every existing user a default inventory.
+    # ----------------------------------------------
+    # Create Default Inventory For Existing Users
+    # ----------------------------------------------
+
     users = db.execute(
         "SELECT id FROM users"
     ).fetchall()
@@ -241,6 +285,7 @@ def migrate_database(db):
                 inventory_name
             )
             VALUES (?, 'Inventory 1')
+
             ON DUPLICATE KEY UPDATE
                 inventory_name = VALUES(inventory_name)
             """,
@@ -285,19 +330,22 @@ def init_db():
     try:
 
         # Create tables in dependency order.
+
         for statement in SCHEMA:
             db.execute(statement)
 
-        # Migrate existing tables without deleting records.
+        # Migrate existing database.
+
         migrate_database(db)
 
         db.commit()
 
         current_app.logger.info(
-            "FreshKeep MySQL database initialized successfully."
+            "FreshKeep TiDB Cloud database "
+            "initialized successfully."
         )
 
-    except mysql.connector.Error:
+    except Exception:
 
         db.rollback()
 
