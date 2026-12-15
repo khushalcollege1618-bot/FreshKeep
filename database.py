@@ -134,12 +134,21 @@ class DatabaseConnection:
 def get_db():
 
     if "db" not in g:
+
         connection = mysql.connector.connect(
-            host=current_app.config["MYSQL_HOST"],
-            port=current_app.config["MYSQL_PORT"],
-            user=current_app.config["MYSQL_USER"],
-            password=current_app.config["MYSQL_PASSWORD"],
-            database=current_app.config["MYSQL_DATABASE"],
+            host=current_app.config["gateway01.ap-southeast-1.prod.aws.tidbcloud.com"],
+            port=int(current_app.config.get("MYSQL_PORT", 4000)),
+            user=current_app.config["2uN845cBsHRGbJh.root"],
+            password=current_app.config["
+nWmcPR34y4uazFJz"],
+            database=current_app.config["food_expiry_tracker"],
+
+            # TiDB Cloud TLS security
+            ssl_verify_cert=True,
+            ssl_verify_identity=True,
+
+            # Connection settings
+            connection_timeout=15,
             autocommit=False
         )
 
