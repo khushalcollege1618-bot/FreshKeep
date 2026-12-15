@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}{{ 'Create account' if mode=='register' else 'Sign in' }} | FreshKeep{% endblock %}
+{% block content %}<section class="auth-card"><div class="auth-logo">F</div><p class="eyebrow">SMART FOOD EXPIRY TRACKER</p>
+<h1>{{ 'Create your account' if mode=='register' else 'Welcome back' }}</h1><p class="muted">Keep your groceries organized and use them before their recorded dates.</p>
+<form method="post" class="form-stack">{% if mode=='register' %}<label>Your name<input name="name" required autocomplete="name"></label>{% endif %}
+<label>Email address<input name="email" type="email" required autocomplete="email"></label>
+<label>Password<input name="password" type="password" minlength="8" required autocomplete="{{ 'new-password' if mode=='register' else 'current-password' }}"></label>
+<button class="btn primary full">{{ 'Create account' if mode=='register' else 'Sign in' }}</button></form>
+<p class="auth-switch">{% if mode=='register' %}Already registered? <a href="{{ url_for('login') }}">Sign in</a>{% else %}New here? <a href="{{ url_for('register') }}">Create an account</a>{% endif %}</p></section>{% endblock %}

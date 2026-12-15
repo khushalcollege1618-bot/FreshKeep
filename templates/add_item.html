@@ -1,0 +1,802 @@
+
+{% extends "base.html" %}
+
+{% block title %}Add product | FreshKeep{% endblock %}
+
+{% block content %}
+
+<div class="form-page">
+
+    <a class="back-link" href="{{ url_for('dashboard') }}">
+        ← Back to inventory
+    </a>
+
+    <p class="eyebrow">NEW PURCHASE</p>
+
+    <h1>Add a product</h1>
+
+    <p class="muted">
+        Enter grocery details, find a product image, and provide its expiry information.
+    </p>
+
+    <form
+        method="post"
+        enctype="multipart/form-data"
+        class="product-form"
+        id="addProductForm"
+    >
+
+        <!-- SELECTED INVENTORY -->
+        {% if selected_inventory is defined and selected_inventory %}
+            <input
+                type="hidden"
+                name="inventory_id"
+                value="{{ selected_inventory.id }}"
+            >
+        {% endif %}
+
+        <!-- CONFIRMED API IMAGE -->
+        <input
+            type="hidden"
+            name="selected_image_url"
+            id="selectedImageUrl"
+            value=""
+        >
+
+        <!-- PRODUCT INFORMATION -->
+        <section class="form-panel">
+
+            <h2>Product information</h2>
+
+            <div class="form-grid">
+
+                <label class="wide">
+                    Product name *
+
+                    <input
+                        type="text"
+                        name="product_name"
+                        id="productName"
+                        value="{{ product_name|default('') }}"
+                        required
+                        placeholder="e.g. Toned Milk"
+                    >
+                </label>
+
+                <label>
+                    Brand
+
+                    <input
+                        type="text"
+                        name="brand"
+                        id="productBrand"
+                        value="{{ brand|default('') }}"
+                        placeholder="Brand name"
+                    >
+                </label>
+
+                <label>
+                    Category
+
+                    <select name="category">
+                        {% for c in categories %}
+                            <option
+                                value="{{ c }}"
+                                {% if c == selected_category|default('Other') %}
+                                    selected
+                                {% endif %}
+                            >
+                                {{ c }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </label>
+
+                <label>
+                    Quantity
+
+                    <input
+                        name="quantity"
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value="1"
+                        required
+                    >
+                </label>
+
+                <label>
+                    Unit
+
+                    <select name="quantity_unit">
+                        <option value="item">item</option>
+                        <option value="packet">packet</option>
+                        <option value="pack">pack</option>
+                        <option value="kg">kg</option>
+                        <option value="g">g</option>
+                        <option value="litre">litre</option>
+                        <option value="ml">ml</option>
+                        <option value="piece">piece</option>
+                    </select>
+                </label>
+
+                <label>
+                    Purchase date
+
+                    <input
+                        name="purchase_date"
+                        type="date"
+                    >
+                </label>
+
+            </div>
+
+        </section>
+
+        <!-- PRODUCT IMAGE SEARCH -->
+        <section class="form-panel">
+
+            <h2>Product image</h2>
+
+            <p class="muted">
+                Search Open Food Facts for matching product images.
+                Preview an image and confirm it before saving.
+            </p>
+
+            <div class="form-grid">
+
+                <label>
+                    Product name
+
+                    <input
+                        type="text"
+                        id="imageSearchName"
+                        placeholder="e.g. Amul Butter"
+                    >
+                </label>
+
+                <label>
+                    Brand
+
+                    <input
+                        type="text"
+                        id="imageSearchBrand"
+                        placeholder="e.g. Amul"
+                    >
+                </label>
+
+            </div>
+
+            <button
+                type="button"
+                id="searchImagesButton"
+                class="btn secondary full"
+            >
+                Search product images
+            </button>
+
+            <p
+                id="imageSearchStatus"
+                class="scan-status"
+                aria-live="polite"
+            ></p>
+
+            <!-- SEARCH RESULTS -->
+            <div
+                id="imageResults"
+                class="image-results"
+                hidden
+            ></div>
+
+            <!-- CONFIRMED IMAGE -->
+            <div
+                id="selectedImagePreview"
+                class="image-preview"
+                hidden
+            >
+
+                <p><strong>Selected product image</strong></p>
+
+                <img
+                    id="selectedProductImage"
+                    alt="Selected product image"
+                >
+
+                <p id="selectedImageName"></p>
+
+                <button
+                    type="button"
+                    id="removeSelectedImage"
+                    class="btn secondary"
+                >
+                    Remove selected image
+                </button>
+
+            </div>
+
+            <div class="confirm-note">
+                Images are not saved until you confirm your selection
+                and save the product.
+            </div>
+
+            <hr>
+
+            <!-- MANUAL IMAGE UPLOAD -->
+            <h3>Or upload your own image</h3>
+
+            <p class="muted small">
+                A manually uploaded image takes priority over a
+                selected online image.
+            </p>
+
+            <label
+                class="upload-zone"
+                for="productImage"
+            >
+
+                <span class="upload-icon">🖼️</span>
+
+                <strong>Upload product image</strong>
+
+                <span class="muted small">
+                    JPG, PNG or WEBP
+                </span>
+
+                <input
+                    id="productImage"
+                    name="product_image"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                >
+
+            </label>
+
+            <div
+                id="productImagePreview"
+                class="image-preview"
+                hidden
+            >
+
+                <img
+                    id="productPreviewImg"
+                    alt="Uploaded product image"
+                >
+
+                <span id="productFileName"></span>
+
+            </div>
+
+        </section>
+
+        <!-- EXPIRY INFORMATION -->
+        <section class="form-panel">
+
+            <h2>Expiry information</h2>
+
+            <p class="muted small">
+                Enter the dates printed on the package or calculate
+                expiry using the Best Before duration.
+            </p>
+
+            <div class="form-grid">
+
+                <label>
+                    Manufacturing date
+
+                    <input
+                        name="manufacturing_date"
+                        id="mfgDate"
+                        type="date"
+                    >
+                </label>
+
+                <label>
+                    Printed expiry / use-by date
+
+                    <input
+                        name="printed_expiry_date"
+                        id="printedExpiry"
+                        type="date"
+                    >
+                </label>
+
+                <label>
+                    Best Before duration
+
+                    <input
+                        name="best_before_value"
+                        id="bbValue"
+                        type="number"
+                        min="1"
+                        placeholder="e.g. 6"
+                    >
+                </label>
+
+                <label>
+                    Duration unit
+
+                    <select
+                        name="best_before_unit"
+                        id="bbUnit"
+                    >
+                        <option value="">Select unit</option>
+                        <option value="days">Days</option>
+                        <option value="months">Months</option>
+                        <option value="years">Years</option>
+                    </select>
+                </label>
+
+                <label class="wide">
+                    Final expiry date / manual override
+
+                    <input
+                        name="expiry_date"
+                        id="finalExpiry"
+                        type="date"
+                    >
+
+                    <span class="help-text">
+                        Printed expiry takes priority. Otherwise,
+                        Best Before is calculated from the manufacturing
+                        date, or you can enter a manual date.
+                    </span>
+                </label>
+
+            </div>
+
+            <div
+                class="calculation-box"
+                id="calculationBox"
+                hidden
+            >
+
+                <span>Calculated expiry date</span>
+
+                <strong id="calculatedDate"></strong>
+
+            </div>
+
+            <div class="confirm-note">
+                Always verify dates against the package.
+                Best Before is not necessarily a food-safety guarantee.
+            </div>
+
+        </section>
+
+        <!-- FORM ACTIONS -->
+        <div class="form-footer">
+
+            <a
+                class="btn secondary"
+                href="{{ url_for('dashboard') }}"
+            >
+                Cancel
+            </a>
+
+            <button
+                class="btn primary"
+                type="submit"
+            >
+                Save to inventory
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+<!-- PRODUCT IMAGE SEARCH STYLES -->
+<style>
+
+    .image-results {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+        gap: 14px;
+        margin-top: 20px;
+    }
+
+    .image-result-card {
+        min-width: 0;
+        padding: 12px;
+        border: 1px solid var(--border, #ddd);
+        border-radius: 12px;
+        background: var(--glass, rgba(255,255,255,0.04));
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+    }
+
+    .image-result-card img {
+        width: 100%;
+        height: 130px;
+        object-fit: contain;
+        border-radius: 8px;
+        background: #fff;
+    }
+
+    .image-result-name {
+        font-size: 13px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .image-result-card button {
+        width: 100%;
+    }
+
+    .image-preview {
+        margin-top: 15px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+
+    .image-preview img {
+        width: 150px;
+        height: 150px;
+        object-fit: contain;
+        border-radius: 10px;
+        border: 1px solid var(--border, #ddd);
+        background: #fff;
+    }
+
+    .image-result-card.selected {
+        border: 2px solid var(--success, #299d69);
+    }
+
+    .image-search-empty {
+        grid-column: 1 / -1;
+        padding: 18px;
+        text-align: center;
+        color: var(--text-muted, #888);
+    }
+
+    @media (max-width: 480px) {
+
+        .image-results {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .image-result-card img {
+            height: 110px;
+        }
+
+    }
+
+</style>
+
+<!-- PRODUCT IMAGE SEARCH JAVASCRIPT -->
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const productName = document.getElementById("productName");
+    const productBrand = document.getElementById("productBrand");
+
+    const searchName = document.getElementById("imageSearchName");
+    const searchBrand = document.getElementById("imageSearchBrand");
+
+    const searchButton = document.getElementById("searchImagesButton");
+    const searchStatus = document.getElementById("imageSearchStatus");
+    const resultsContainer = document.getElementById("imageResults");
+
+    const selectedImageUrl = document.getElementById("selectedImageUrl");
+    const selectedPreview = document.getElementById("selectedImagePreview");
+    const selectedProductImage = document.getElementById("selectedProductImage");
+    const selectedImageName = document.getElementById("selectedImageName");
+    const removeSelectedImage = document.getElementById("removeSelectedImage");
+
+    const manualImageInput = document.getElementById("productImage");
+    const manualPreview = document.getElementById("productImagePreview");
+    const manualPreviewImg = document.getElementById("productPreviewImg");
+    const manualFileName = document.getElementById("productFileName");
+
+    let selectedCard = null;
+
+    const trustedHosts = [
+        "images.openfoodfacts.org",
+        "static.openfoodfacts.org",
+        "world.openfoodfacts.org"
+    ];
+
+    function isTrustedImageUrl(value) {
+
+        try {
+
+            const url = new URL(value);
+
+            return (
+                url.protocol === "https:" &&
+                trustedHosts.includes(url.hostname)
+            );
+
+        } catch (error) {
+
+            return false;
+
+        }
+
+    }
+
+    function syncProductDetails() {
+
+        if (!searchName.value.trim()) {
+            searchName.value = productName.value.trim();
+        }
+
+        if (!searchBrand.value.trim()) {
+            searchBrand.value = productBrand.value.trim();
+        }
+
+    }
+
+    productName.addEventListener("input", function () {
+        searchName.value = productName.value;
+    });
+
+    productBrand.addEventListener("input", function () {
+        searchBrand.value = productBrand.value;
+    });
+
+    function clearSelectedImage() {
+
+        selectedImageUrl.value = "";
+        selectedPreview.hidden = true;
+        selectedProductImage.src = "";
+        selectedImageName.textContent = "";
+
+        if (selectedCard) {
+            selectedCard.classList.remove("selected");
+            selectedCard = null;
+        }
+
+    }
+
+    removeSelectedImage.addEventListener("click", function () {
+
+        clearSelectedImage();
+        searchStatus.textContent = "Selected image removed.";
+
+    });
+
+    function confirmImage(imageUrl, imageName, card) {
+
+        if (!isTrustedImageUrl(imageUrl)) {
+
+            searchStatus.textContent =
+                "This image source is not supported.";
+
+            return;
+
+        }
+
+        clearSelectedImage();
+
+        selectedImageUrl.value = imageUrl;
+        selectedProductImage.src = imageUrl;
+
+        selectedImageName.textContent =
+            imageName || "Product image selected";
+
+        selectedPreview.hidden = false;
+
+        selectedCard = card;
+
+        if (selectedCard) {
+            selectedCard.classList.add("selected");
+        }
+
+        searchStatus.textContent =
+            "Image confirmed. It will be saved when you save the product.";
+
+    }
+
+    function displayResults(images) {
+
+        resultsContainer.innerHTML = "";
+        resultsContainer.hidden = false;
+
+        if (!Array.isArray(images) || images.length === 0) {
+
+            resultsContainer.innerHTML = `
+                <div class="image-search-empty">
+                    No product images found. Try another product name or brand.
+                </div>
+            `;
+
+            return;
+
+        }
+
+        images.forEach(function (item) {
+
+            const imageUrl =
+                typeof item === "string"
+                    ? item
+                    : item.image_url || item.url || "";
+
+            const imageName =
+                typeof item === "string"
+                    ? "Product image"
+                    : item.product_name || item.name || "Product image";
+
+            if (!isTrustedImageUrl(imageUrl)) {
+                return;
+            }
+
+            const card = document.createElement("div");
+            card.className = "image-result-card";
+
+            const image = document.createElement("img");
+            image.src = imageUrl;
+            image.alt = imageName;
+            image.loading = "lazy";
+
+            image.onerror = function () {
+                card.remove();
+            };
+
+            const name = document.createElement("div");
+            name.className = "image-result-name";
+            name.textContent = imageName;
+
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "btn secondary";
+            button.textContent = "Use This Image";
+
+            button.addEventListener("click", function () {
+                confirmImage(imageUrl, imageName, card);
+            });
+
+            card.appendChild(image);
+            card.appendChild(name);
+            card.appendChild(button);
+
+            resultsContainer.appendChild(card);
+
+        });
+
+        if (!resultsContainer.children.length) {
+
+            resultsContainer.innerHTML = `
+                <div class="image-search-empty">
+                    No supported images were found.
+                </div>
+            `;
+
+        }
+
+    }
+
+    async function searchProductImages() {
+
+        syncProductDetails();
+
+        const name = searchName.value.trim();
+        const brand = searchBrand.value.trim();
+
+        if (!name) {
+
+            searchStatus.textContent =
+                "Enter a product name before searching.";
+
+            searchName.focus();
+            return;
+
+        }
+
+        searchButton.disabled = true;
+        searchButton.textContent = "Searching...";
+
+        resultsContainer.hidden = true;
+        resultsContainer.innerHTML = "";
+
+        searchStatus.textContent =
+            "Searching Open Food Facts for matching product images...";
+
+        const params = new URLSearchParams({
+            name: name,
+            brand: brand
+        });
+
+        try {
+
+            const response = await fetch(
+                "/api/product-image-search?" + params.toString(),
+                {
+                    method: "GET",
+                    credentials: "same-origin",
+                    headers: {
+                        "Accept": "application/json"
+                    }
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || data.success === false) {
+
+                throw new Error(
+                    data.error || "Unable to search for product images."
+                );
+
+            }
+
+            const images = data.images || data.results || [];
+
+            displayResults(images);
+
+            if (images.length > 0) {
+
+                searchStatus.textContent =
+                    images.length +
+                    " image result(s) found. Select one to preview and confirm.";
+
+            } else {
+
+                searchStatus.textContent =
+                    "No images found. Try a different product name or brand.";
+
+            }
+
+        } catch (error) {
+
+            console.error("Product image search error:", error);
+
+            searchStatus.textContent =
+                error.message || "Image search failed. Please try again.";
+
+        } finally {
+
+            searchButton.disabled = false;
+            searchButton.textContent = "Search again";
+
+        }
+
+    }
+
+    searchButton.addEventListener("click", searchProductImages);
+
+    // MANUAL IMAGE UPLOAD PREVIEW
+    manualImageInput.addEventListener("change", function () {
+
+        const file = manualImageInput.files[0];
+
+        if (!file) {
+
+            manualPreview.hidden = true;
+            return;
+
+        }
+
+        const allowedTypes = [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+        ];
+
+        if (!allowedTypes.includes(file.type)) {
+
+            alert("Only JPG, PNG and WEBP images are supported.");
+
+            manualImageInput.value = "";
+            manualPreview.hidden = true;
+
+            return;
+
+        }
+
+        manualPreviewImg.src = URL.createObjectURL(file);
+        manualFileName.textContent = file.name;
+        manualPreview.hidden = false;
+
+    });
+
+});
+
+</script>
+
+{% endblock %}

@@ -1,0 +1,246 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#263B70">
+
+    <meta name="description"
+          content="FreshKeep - Smart Food Expiry Tracker">
+
+    <link rel="manifest"
+          href="{{ url_for('static', filename='manifest.json') }}">
+
+    <link rel="stylesheet"
+          href="{{ url_for('static', filename='css/style.css') }}?v=3">
+
+    <title>{% block title %}FreshKeep{% endblock %}</title>
+</head>
+
+<body>
+
+    {% if current_user.is_authenticated %}
+
+    <header class="topbar">
+
+        <a class="brand" href="{{ url_for('dashboard') }}">
+            <span class="brand-mark">F</span>
+            <span>FreshKeep</span>
+        </a>
+
+        <nav aria-label="Main navigation">
+
+            <a href="{{ url_for('dashboard') }}">
+                Inventory
+            </a>
+
+            <a class="nav-add" href="{{ url_for('add_item') }}">
+                ＋ Add product
+            </a>
+
+            <!-- DELETE INVENTORY -->
+            {% if inventories is defined and inventories|length > 0 %}
+
+            <form class="nav-delete-inventory"
+                  method="POST"
+                  action="{{ url_for('delete_website_inventory') }}"
+                  onsubmit="return confirmInventoryDeletion(this);">
+
+                <select
+                    name="inventory_id"
+                    id="navInventoryDelete"
+                    required
+                    aria-label="Select inventory to delete">
+
+                    <option value="">Select inventory</option>
+
+                    {% for inventory in inventories %}
+                        <option value="{{ inventory.id }}">
+                            {{ inventory.inventory_name }}
+                        </option>
+                    {% endfor %}
+
+                </select>
+
+                <button type="submit" class="nav-delete-button">
+                    Delete Inventory
+                </button>
+
+            </form>
+
+            {% endif %}
+
+            <a href="{{ url_for('logout') }}">
+                Logout
+            </a>
+
+        </nav>
+
+    </header>
+
+    {% endif %}
+
+
+    <main class="{% if current_user.is_authenticated %}page{% else %}auth-page{% endif %}">
+
+        <!-- FLASH NOTIFICATIONS -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+
+            {% if messages %}
+
+                <div class="messages" role="status" aria-live="polite">
+
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+
+                </div>
+
+            {% endif %}
+
+        {% endwith %}
+
+
+        {% block content %}
+        {% endblock %}
+
+    </main>
+
+
+    <!-- NAVIGATION STYLES -->
+    <style>
+
+        .topbar nav {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .nav-delete-inventory {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            margin: 0;
+        }
+
+        .nav-delete-inventory select {
+            max-width: 150px;
+            min-width: 115px;
+            padding: 9px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 12px;
+        }
+
+        .nav-delete-inventory select option {
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        .nav-delete-button {
+            padding: 9px 12px;
+            border-radius: 8px;
+            border: 1px solid rgba(227, 106, 117, 0.35);
+            background: rgba(227, 106, 117, 0.10);
+            color: #E9828B;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s ease;
+        }
+
+        .nav-delete-button:hover {
+            background: rgba(227, 106, 117, 0.22);
+            border-color: #E36A75;
+        }
+
+        @media (max-width: 850px) {
+            .topbar nav {
+                gap: 10px;
+            }
+
+            .nav-delete-inventory {
+                flex-wrap: wrap;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .nav-delete-inventory select {
+                max-width: 125px;
+                min-width: 100px;
+            }
+
+            .nav-delete-button {
+                padding: 8px;
+            }
+        }
+
+    </style>
+
+
+    <!-- DELETE INVENTORY CONFIRMATION -->
+    <script>
+
+        function confirmInventoryDeletion(form) {
+
+            const select = form.querySelector(
+                'select[name="inventory_id"]'
+            );
+
+            if (!select || !select.value) {
+                alert("Please select an inventory first.");
+                return false;
+            }
+
+            const selectedName =
+                select.options[select.selectedIndex].text;
+
+            return confirm(
+                "WARNING!\n\n" +
+                "You are about to permanently delete:\n\n" +
+                selectedName +
+                "\n\nAll products inside this inventory will also be deleted.\n\n" +
+                "Other inventories will remain untouched.\n\n" +
+                "Do you want to continue?"
+            );
+        }
+
+    </script>
+
+
+    <script src="{{ url_for('static', filename='js/app.js') }}?v=1"></script>
+
+
+    <!-- SERVICE WORKER -->
+    <script>
+
+        if ("serviceWorker" in navigator) {
+
+            window.addEventListener("load", function () {
+
+                navigator.serviceWorker.register(
+                    "{{ url_for('static', filename='service-worker.js') }}"
+                ).catch(function (error) {
+
+                    console.error(
+                        "FreshKeep service worker registration failed:",
+                        error
+                    );
+
+                });
+
+            });
+
+        }
+
+    </script>
+
+</body>
+</html>

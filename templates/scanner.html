@@ -1,0 +1,819 @@
+
+{% extends "base.html" %}
+
+{% block title %}Scan Product | FreshKeep{% endblock %}
+
+{% block content %}
+
+<style>
+.scanner-page {
+    max-width: 850px;
+    margin: 0 auto;
+    padding-bottom: 35px;
+}
+
+.scanner-header {
+    margin-bottom: 24px;
+}
+
+.scanner-header h1 {
+    font-size: 30px;
+    margin: 8px 0;
+}
+
+.scanner-header p {
+    color: var(--muted, #777);
+    line-height: 1.6;
+}
+
+.scanner-card {
+    background: var(--card, #fff);
+    border: 1px solid var(--border, #e5e5e5);
+    border-radius: 18px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.camera-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    border-radius: 14px;
+    background: #111;
+}
+
+/* Correct the mirrored camera preview */
+#cameraPreview {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover;
+    object-position: center;
+
+    transform: scaleX(-1) !important;
+    -webkit-transform: scaleX(-1) !important;
+
+    animation: none !important;
+}
+
+.camera-guide {
+    position: absolute;
+    inset: 12%;
+    border: 2px dashed rgba(255,255,255,.8);
+    border-radius: 12px;
+    pointer-events: none;
+}
+
+.camera-guide-text {
+    position: absolute;
+    bottom: 12px;
+    left: 10px;
+    right: 10px;
+    text-align: center;
+    color: white;
+    background: rgba(0,0,0,.6);
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.camera-placeholder {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    text-align: center;
+    padding: 20px;
+}
+
+.camera-placeholder span {
+    font-size: 42px;
+    margin-bottom: 12px;
+}
+
+.camera-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.scanner-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 12px 18px;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.scanner-btn:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+.btn-primary {
+    background: var(--primary, #2563eb);
+    color: white;
+}
+
+.btn-secondary {
+    background: var(--surface, #f1f3f5);
+    color: var(--text, #222);
+}
+
+.btn-success {
+    background: #16834a;
+    color: white;
+}
+
+.scanner-status {
+    margin-top: 14px;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    background: var(--surface, #f3f4f6);
+    color: var(--text, #333);
+}
+
+.scanner-status.error {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.scanner-status.success {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.result-section {
+    display: none;
+}
+
+.result-section h2 {
+    font-size: 21px;
+    margin-bottom: 8px;
+}
+
+.result-description {
+    color: var(--muted, #777);
+    font-size: 13px;
+    line-height: 1.5;
+    margin-bottom: 18px;
+}
+
+.scan-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.scan-field {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.scan-field label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.scan-field input,
+.scan-field select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    border: 1px solid var(--border, #ddd);
+    border-radius: 9px;
+    background: var(--input-bg, var(--card, #fff));
+    color: var(--text, #222);
+    font: inherit;
+}
+
+.scan-field input:focus,
+.scan-field select:focus {
+    outline: 2px solid var(--primary, #2563eb);
+    outline-offset: 1px;
+}
+
+.result-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+#captureCanvas {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    .scanner-page {
+        padding: 0 2px 25px;
+    }
+
+    .scanner-header h1 {
+        font-size: 25px;
+    }
+
+    .scanner-card {
+        padding: 14px;
+    }
+
+    .scan-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .scanner-btn {
+        flex: 1;
+    }
+}
+</style>
+
+<div class="scanner-page">
+
+    <a class="back-link" href="{{ url_for('dashboard') }}">
+        ← Back to inventory
+    </a>
+
+    <div class="scanner-header">
+        <p class="eyebrow">SMART PRODUCT SCANNER</p>
+        <h1>Scan product label</h1>
+        <p>
+            Capture the printed information on your food package.
+            FreshKeep will identify manufacturing date, expiry date,
+            Best Before and MRP where possible.
+        </p>
+    </div>
+
+    <!-- CAMERA SECTION -->
+
+    <div class="scanner-card">
+
+        <h2>1. Capture product label</h2>
+
+        <p class="result-description">
+            Position the product label inside the frame.
+            Keep the camera steady and ensure the text is clear.
+        </p>
+
+        <div class="camera-container">
+
+            <video
+                id="cameraPreview"
+                autoplay
+                playsinline
+                muted
+            ></video>
+
+            <div class="camera-guide"></div>
+
+            <div class="camera-guide-text">
+                Align the printed product details inside this frame
+            </div>
+
+            <div class="camera-placeholder" id="cameraPlaceholder">
+                <span>📷</span>
+                <strong>Camera not started</strong>
+                <p>Press Start Camera to begin scanning.</p>
+            </div>
+
+        </div>
+
+        <canvas id="captureCanvas"></canvas>
+
+        <div class="camera-controls">
+
+            <button type="button"
+                    class="scanner-btn btn-primary"
+                    id="startCameraBtn">
+                Start Camera
+            </button>
+
+            <button type="button"
+                    class="scanner-btn btn-success"
+                    id="captureBtn"
+                    disabled>
+                Capture Label
+            </button>
+
+            <button type="button"
+                    class="scanner-btn btn-secondary"
+                    id="stopCameraBtn"
+                    disabled>
+                Stop Camera
+            </button>
+
+        </div>
+
+        <div class="scanner-status" id="scannerStatus">
+            Camera is ready. Start the camera to scan a product.
+        </div>
+
+    </div>
+
+    <!-- OCR RESULTS -->
+
+    <div class="scanner-card result-section" id="resultSection">
+
+        <h2>2. Verify extracted information</h2>
+
+        <p class="result-description">
+            Review and correct the information before continuing.
+            OCR may not recognise every printed label correctly.
+        </p>
+
+        <div class="scan-form-grid">
+
+            <div class="scan-field">
+                <label for="manufacturingDate">
+                    Manufacturing Date
+                </label>
+                <input type="date" id="manufacturingDate">
+            </div>
+
+            <div class="scan-field">
+                <label for="expiryDate">
+                    Printed Expiry Date
+                </label>
+                <input type="date" id="expiryDate">
+            </div>
+
+            <div class="scan-field">
+                <label for="bestBeforeValue">
+                    Best Before Duration
+                </label>
+                <input type="number"
+                       id="bestBeforeValue"
+                       min="1"
+                       placeholder="Example: 6">
+            </div>
+
+            <div class="scan-field">
+                <label for="bestBeforeUnit">
+                    Best Before Unit
+                </label>
+                <select id="bestBeforeUnit">
+                    <option value="">Select unit</option>
+                    <option value="days">Days</option>
+                    <option value="months">Months</option>
+                    <option value="years">Years</option>
+                </select>
+            </div>
+
+            <div class="scan-field">
+                <label for="mrp">MRP (₹)</label>
+                <input type="number"
+                       id="mrp"
+                       min="0"
+                       step="0.01"
+                       placeholder="Example: 50.00">
+            </div>
+
+        </div>
+
+        <div class="scanner-status" id="warningStatus">
+            Please verify all extracted information manually.
+        </div>
+
+        <div class="result-actions">
+
+            <button type="button"
+                    class="scanner-btn btn-primary"
+                    id="continueBtn">
+                Continue to Add Item →
+            </button>
+
+            <button type="button"
+                    class="scanner-btn btn-secondary"
+                    id="retakeBtn">
+                Retake Image
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const video = document.getElementById("cameraPreview");
+    const canvas = document.getElementById("captureCanvas");
+
+    const startBtn = document.getElementById("startCameraBtn");
+    const captureBtn = document.getElementById("captureBtn");
+    const stopBtn = document.getElementById("stopCameraBtn");
+
+    const continueBtn = document.getElementById("continueBtn");
+    const retakeBtn = document.getElementById("retakeBtn");
+
+    const placeholder = document.getElementById("cameraPlaceholder");
+    const resultSection = document.getElementById("resultSection");
+
+    const scannerStatus = document.getElementById("scannerStatus");
+    const warningStatus = document.getElementById("warningStatus");
+
+    const manufacturingInput =
+        document.getElementById("manufacturingDate");
+
+    const expiryInput =
+        document.getElementById("expiryDate");
+
+    const bestBeforeInput =
+        document.getElementById("bestBeforeValue");
+
+    const bestBeforeUnitInput =
+        document.getElementById("bestBeforeUnit");
+
+    const mrpInput =
+        document.getElementById("mrp");
+
+    let cameraStream = null;
+    let capturedBlob = null;
+    let ocrText = "";
+
+    function setStatus(message, type = "") {
+        scannerStatus.textContent = message;
+        scannerStatus.className = "scanner-status " + type;
+    }
+
+    // Start camera with rear-camera preference.
+    async function startCamera() {
+
+        if (!navigator.mediaDevices ||
+            !navigator.mediaDevices.getUserMedia) {
+
+            setStatus(
+                "Camera unavailable. Use HTTPS or localhost.",
+                "error"
+            );
+            return;
+        }
+
+        try {
+
+            startBtn.disabled = true;
+            setStatus("Requesting camera...");
+
+            try {
+
+                // Prefer the rear camera.
+                cameraStream =
+                    await navigator.mediaDevices.getUserMedia({
+                        audio: false,
+                        video: {
+                            facingMode: {
+                                exact: "environment"
+                            },
+                            width: {
+                                ideal: 1920
+                            },
+                            height: {
+                                ideal: 1080
+                            }
+                        }
+                    });
+
+            } catch (rearCameraError) {
+
+                console.warn(
+                    "Exact rear camera request failed:",
+                    rearCameraError
+                );
+
+                // Compatibility fallback.
+                cameraStream =
+                    await navigator.mediaDevices.getUserMedia({
+                        audio: false,
+                        video: {
+                            facingMode: {
+                                ideal: "environment"
+                            },
+                            width: {
+                                ideal: 1920
+                            },
+                            height: {
+                                ideal: 1080
+                            }
+                        }
+                    });
+            }
+
+            video.srcObject = cameraStream;
+
+            // Keep the preview flipped to correct the observed mirrored feed.
+            video.style.setProperty(
+                "transform",
+                "scaleX(-1)",
+                "important"
+            );
+
+            video.style.setProperty(
+                "-webkit-transform",
+                "scaleX(-1)",
+                "important"
+            );
+
+            await video.play();
+
+            const track = cameraStream.getVideoTracks()[0];
+
+            console.log(
+                "FreshKeep camera settings:",
+                track.getSettings()
+            );
+
+            placeholder.style.display = "none";
+
+            captureBtn.disabled = false;
+            stopBtn.disabled = false;
+
+            setStatus(
+                "Camera started. Product text should now read normally.",
+                "success"
+            );
+
+        } catch (error) {
+
+            console.error("Camera error:", error);
+
+            stopCamera();
+
+            let message = "Unable to start camera.";
+
+            if (error.name === "NotAllowedError") {
+                message = "Camera permission denied. Allow camera access in browser settings.";
+            } else if (error.name === "NotFoundError") {
+                message = "No camera was found.";
+            } else if (error.name === "NotReadableError") {
+                message = "Camera is being used by another application.";
+            }
+
+            setStatus(message, "error");
+        }
+    }
+
+    function stopCamera() {
+
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+        }
+
+        video.pause();
+        video.srcObject = null;
+
+        captureBtn.disabled = true;
+        stopBtn.disabled = true;
+        startBtn.disabled = false;
+
+        placeholder.style.display = "flex";
+    }
+
+    function clearResults() {
+
+        capturedBlob = null;
+        ocrText = "";
+
+        manufacturingInput.value = "";
+        expiryInput.value = "";
+        bestBeforeInput.value = "";
+        bestBeforeUnitInput.value = "";
+        mrpInput.value = "";
+
+        resultSection.style.display = "none";
+    }
+
+    // Capture and correct the mirrored image before OCR.
+    async function captureImage() {
+
+        if (!cameraStream || !video.videoWidth) {
+            setStatus("Start the camera before capturing.", "error");
+            return;
+        }
+
+        try {
+
+            captureBtn.disabled = true;
+
+            setStatus("Capturing product label...");
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+
+            const context = canvas.getContext("2d");
+
+            // Flip the captured frame horizontally.
+            context.save();
+
+            context.translate(canvas.width, 0);
+            context.scale(-1, 1);
+
+            context.drawImage(
+                video,
+                0,
+                0,
+                canvas.width,
+                canvas.height
+            );
+
+            context.restore();
+
+            capturedBlob = await new Promise(resolve => {
+                canvas.toBlob(
+                    resolve,
+                    "image/jpeg",
+                    0.92
+                );
+            });
+
+            if (!capturedBlob) {
+                throw new Error("Unable to create captured image.");
+            }
+
+            await scanCapturedImage();
+
+        } catch (error) {
+
+            console.error(error);
+
+            setStatus(
+                "Unable to capture image. Please try again.",
+                "error"
+            );
+
+            captureBtn.disabled = false;
+        }
+    }
+
+    // Send the corrected image to Flask OCR.
+    async function scanCapturedImage() {
+
+        try {
+
+            setStatus("Reading product label using OCR. Please wait...");
+
+            const formData = new FormData();
+
+            formData.append(
+                "image",
+                capturedBlob,
+                "product_label.jpg"
+            );
+
+            const response = await fetch(
+                "{{ url_for('api_scan') }}",
+                {
+                    method: "POST",
+                    body: formData
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(
+                    data.error || "OCR could not process this image."
+                );
+            }
+
+            const fields = data.fields || {};
+
+            ocrText = data.ocr_text || "";
+
+            manufacturingInput.value =
+                fields.manufacturing_date || "";
+
+            expiryInput.value =
+                fields.printed_expiry_date || "";
+
+            bestBeforeInput.value =
+                fields.best_before_value || "";
+
+            bestBeforeUnitInput.value =
+                fields.best_before_unit || "";
+
+            mrpInput.value =
+                fields.mrp ?? "";
+
+            const warnings = fields.warnings || [];
+
+            warningStatus.textContent = warnings.length
+                ? "Please verify: " + warnings.join(" ")
+                : "OCR completed. Verify all extracted information before saving.";
+
+            warningStatus.className = "scanner-status";
+
+            resultSection.style.display = "block";
+
+            resultSection.scrollIntoView({
+                behavior: "smooth",
+                block: "start"
+            });
+
+            setStatus(
+                "Product label processed successfully.",
+                "success"
+            );
+
+        } catch (error) {
+
+            console.error("OCR error:", error);
+
+            setStatus(
+                error.message || "OCR failed. Try a clearer image.",
+                "error"
+            );
+
+        } finally {
+
+            captureBtn.disabled = false;
+        }
+    }
+
+    function continueToAddItem() {
+
+        const params = new URLSearchParams();
+
+        params.set(
+            "manufacturing_date",
+            manufacturingInput.value
+        );
+
+        params.set(
+            "printed_expiry_date",
+            expiryInput.value
+        );
+
+        params.set(
+            "best_before_value",
+            bestBeforeInput.value
+        );
+
+        params.set(
+            "best_before_unit",
+            bestBeforeUnitInput.value
+        );
+
+        params.set(
+            "mrp",
+            mrpInput.value
+        );
+
+        params.set("ocr_text", ocrText);
+
+        window.location.href =
+            "{{ url_for('add_item') }}" + "?" + params.toString();
+    }
+
+    function retakeImage() {
+
+        clearResults();
+
+        if (cameraStream) {
+
+            captureBtn.disabled = false;
+
+            setStatus(
+                "Ready to capture another product label.",
+                "success"
+            );
+
+        } else {
+
+            setStatus("Start the camera to capture another image.");
+        }
+
+        document.querySelector(".camera-container").scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+    }
+
+    startBtn.addEventListener("click", startCamera);
+
+    captureBtn.addEventListener("click", captureImage);
+
+    stopBtn.addEventListener("click", function () {
+        stopCamera();
+        setStatus("Camera stopped.");
+    });
+
+    continueBtn.addEventListener("click", continueToAddItem);
+
+    retakeBtn.addEventListener("click", retakeImage);
+
+    window.addEventListener("pagehide", stopCamera);
+
+});
+</script>
+
+{% endblock %}

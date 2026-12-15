@@ -1,0 +1,864 @@
+{% extends "base.html" %}
+
+{% block title %}My Inventory | FreshKeep{% endblock %}
+
+
+{% macro product_card(item, is_consumed=false) %}
+
+    {% set status = expiry_status(item.expiry_date) %}
+
+    <article
+        class="product-card kanban-product-card"
+        data-name="{{ item.product_name|lower }}"
+        data-category="{{ item.category or '' }}"
+        data-expiry="{{ item.expiry_date or '9999-12-31' }}"
+        data-created="{{ item.created_at or '' }}"
+    >
+
+        <div class="product-image">
+
+            {% if item.image_filename %}
+
+                <img
+                    src="{{ url_for('static', filename='uploads/' + item.image_filename) }}"
+                    alt="{{ item.product_name }}"
+                    loading="lazy"
+                >
+
+            {% else %}
+
+                <div class="image-placeholder">
+
+                    <svg
+                        viewBox="0 0 64 64"
+                        xmlns="http://www.w3.org/2000/svg"
+                    >
+                        <path
+                            d="M18 21h28l-2 33H20z"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.5"
+                        />
+
+                        <path
+                            d="M15 21h34M25 21v-6h14v6"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2.5"
+                        />
+                    </svg>
+
+                </div>
+
+            {% endif %}
+
+            <span class="category-tag">
+                {{ item.category or 'Uncategorized' }}
+            </span>
+
+        </div>
+
+
+        <div class="product-info">
+
+            <h3>{{ item.product_name }}</h3>
+
+            {% if item.brand %}
+
+                <p class="brand-line">
+                    {{ item.brand }}
+                </p>
+
+            {% endif %}
+
+
+            <p class="quantity">
+
+                <span>Quantity</span>
+
+                <strong>
+                    {{ "%.2f"|format(item.quantity|float) }}
+                    {{ item.quantity_unit }}
+                </strong>
+
+            </p>
+
+
+            {% if item.expiry_date %}
+
+                <div class="expiry-line">
+
+                    <span
+                        class="status-dot
+                        {% if 'Expired' in status or 'Past recorded date' in status %}
+                            danger
+                        {% elif 'today' in status|lower or '1 day' in status or '2 days' in status or '3 days' in status %}
+                            warning
+                        {% endif %}
+                        "
+                    ></span>
+
+                    <span>{{ status }}</span>
+
+                </div>
+
+                <p class="date-text">
+                    Expiry date: {{ item.expiry_date }}
+                </p>
+
+            {% else %}
+
+                <p class="date-text">
+                    No expiry date recorded
+                </p>
+
+            {% endif %}
+
+
+            {% if item.mrp %}
+
+                <p class="date-text">
+                    MRP: ₹{{ item.mrp }}
+                </p>
+
+            {% endif %}
+
+
+            {% if is_consumed %}
+
+                <p class="consumed-label">
+
+                    ✓ Consumed
+
+                    {% if item.consumed_at %}
+                        · {{ item.consumed_at }}
+                    {% endif %}
+
+                </p>
+
+            {% else %}
+
+                <div class="card-actions">
+
+                    <form
+                        method="POST"
+                        action="{{ url_for('consume', item_id=item.id) }}"
+                    >
+
+                        <input
+                            type="hidden"
+                            name="inventory_id"
+                            value="{{ selected_inventory.id }}"
+                        >
+
+                        <button
+                            type="submit"
+                            class="text-button"
+                        >
+                            Mark consumed
+                        </button>
+
+                    </form>
+
+                </div>
+
+            {% endif %}
+
+
+            <div class="card-actions delete-action">
+
+                <form
+                    method="POST"
+                    action="{{ url_for('delete', item_id=item.id) }}"
+                    onsubmit="return confirm('Are you sure you want to permanently delete this product? This action cannot be undone.');"
+                >
+
+                    <input
+                        type="hidden"
+                        name="confirm_delete"
+                        value="1"
+                    >
+
+                    <input
+                        type="hidden"
+                        name="inventory_id"
+                        value="{{ selected_inventory.id }}"
+                    >
+
+                    <button
+                        type="submit"
+                        class="text-button danger-text"
+                    >
+                        Delete permanently
+                    </button>
+
+                </form>
+
+            </div>
+
+        </div>
+
+    </article>
+
+{% endmacro %}
+
+
+
+{% block content %}
+
+<div class="dashboard-shell">
+
+
+    <!-- WELCOME HEADER -->
+
+    <section class="welcome-row">
+
+        <div class="welcome-copy">
+
+            <p class="eyebrow">
+                YOUR PANTRY AT A GLANCE
+            </p>
+
+            <h1>
+                My Inventory<span class="title-period">.</span>
+            </h1>
+
+            <p class="muted">
+                Hi {{ current_user.name }}, here's what you have stored.
+            </p>
+
+        </div>
+
+
+        <div class="welcome-actions">
+
+            <a
+                class="btn primary"
+                href="{{ url_for('add_item', inventory_id=selected_inventory.id) }}"
+            >
+                ＋ Add product
+            </a>
+
+        </div>
+
+    </section>
+
+
+
+    <!-- INVENTORY SELECTOR -->
+
+    <section class="inventory-manager">
+
+        <div class="inventory-selector">
+
+            <div>
+
+                <p class="eyebrow">
+                    CURRENT PANTRY
+                </p>
+
+                <h2>
+                    {{ selected_inventory.inventory_name }}
+                </h2>
+
+            </div>
+
+
+            <form
+                method="GET"
+                action="{{ url_for('dashboard') }}"
+            >
+
+                <select
+                    name="inventory_id"
+                    onchange="this.form.submit()"
+                    aria-label="Select inventory"
+                >
+
+                    {% for inventory in inventories %}
+
+                        <option
+                            value="{{ inventory.id }}"
+                            {% if inventory.id == selected_inventory.id %}selected{% endif %}
+                        >
+                            {{ inventory.inventory_name }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </form>
+
+        </div>
+
+
+        <!-- CREATE INVENTORY -->
+
+        <form
+            method="POST"
+            action="{{ url_for('create_website_inventory') }}"
+            class="create-inventory-form"
+        >
+
+            <input
+                type="text"
+                name="inventory_name"
+                placeholder="New inventory name"
+                maxlength="100"
+                required
+            >
+
+            <button
+                type="submit"
+                class="btn secondary"
+            >
+                ＋ Create inventory
+            </button>
+
+        </form>
+
+    </section>
+
+
+
+    <!-- INVENTORY STATISTICS -->
+
+    <section
+        class="stats"
+        aria-label="Inventory overview"
+    >
+
+        <article class="stat-card stat-total">
+
+            <div class="stat-topline">
+
+                <span class="stat-label">
+                    Total active products
+                </span>
+
+                <span class="stat-symbol">01</span>
+
+            </div>
+
+            <strong>{{ total }}</strong>
+
+            <span class="stat-caption">
+                Currently in your pantry
+            </span>
+
+        </article>
+
+
+        <article class="stat-card stat-soon">
+
+            <div class="stat-topline">
+
+                <span class="stat-label">
+                    Expiring soon
+                </span>
+
+                <span class="stat-symbol">02</span>
+
+            </div>
+
+            <strong class="amber">{{ soon }}</strong>
+
+            <span class="stat-caption">
+                Needs your attention
+            </span>
+
+        </article>
+
+
+        <article class="stat-card stat-past">
+
+            <div class="stat-topline">
+
+                <span class="stat-label">
+                    Expired
+                </span>
+
+                <span class="stat-symbol">03</span>
+
+            </div>
+
+            <strong class="red">{{ past }}</strong>
+
+            <span class="stat-caption">
+                Past recorded expiry date
+            </span>
+
+        </article>
+
+
+        <article class="stat-card stat-consumed">
+
+            <div class="stat-topline">
+
+                <span class="stat-label">
+                    Consumed
+                </span>
+
+                <span class="stat-symbol">04</span>
+
+            </div>
+
+            <strong>{{ consumed }}</strong>
+
+            <span class="stat-caption">
+                Products already finished
+            </span>
+
+        </article>
+
+    </section>
+
+
+
+    <!-- KANBAN INVENTORY -->
+
+    <section class="inventory-section">
+
+        <div class="section-heading">
+
+            <div>
+
+                <p class="eyebrow">
+                    PANTRY COLLECTION
+                </p>
+
+                <h2>
+                    Your product board
+                </h2>
+
+                <p class="muted">
+                    Track every product and its expiry status.
+                </p>
+
+            </div>
+
+        </div>
+
+
+
+        <!-- SEARCH AND FILTER -->
+
+        <div class="toolbar">
+
+            <div class="search-wrap">
+
+                <span class="search-icon">⌕</span>
+
+                <input
+                    id="searchProducts"
+                    type="search"
+                    placeholder="Search products..."
+                    aria-label="Search products"
+                >
+
+            </div>
+
+
+            <select
+                id="categoryFilter"
+                aria-label="Filter by category"
+            >
+
+                <option value="">
+                    All categories
+                </option>
+
+                {% for c in categories %}
+
+                    <option value="{{ c }}">
+                        {{ c }}
+                    </option>
+
+                {% endfor %}
+
+            </select>
+
+
+            <select
+                id="sortProducts"
+                aria-label="Sort products"
+            >
+
+                <option value="expiry">
+                    Nearest expiry
+                </option>
+
+                <option value="name">
+                    Name A–Z
+                </option>
+
+                <option value="newest">
+                    Recently added
+                </option>
+
+            </select>
+
+        </div>
+
+
+
+        <!-- FOUR KANBAN COLUMNS -->
+
+        <div class="kanban-board">
+
+
+            <!-- ALL PRODUCTS -->
+
+            <section class="kanban-column">
+
+                <div class="kanban-heading">
+
+                    <div>
+
+                        <span class="kanban-indicator all-indicator"></span>
+
+                        <h3>All Products</h3>
+
+                    </div>
+
+                    <span class="count-pill">
+                        {{ items|length }}
+                    </span>
+
+                </div>
+
+
+                <div
+                    class="kanban-cards"
+                    id="allProductsColumn"
+                >
+
+                    {% for item in items %}
+
+                        {{ product_card(item) }}
+
+                    {% else %}
+
+                        <div class="column-empty">
+
+                            <span>＋</span>
+
+                            <p>
+                                No products added yet.
+                            </p>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </section>
+
+
+
+            <!-- NEAR EXPIRY -->
+
+            <section class="kanban-column">
+
+                <div class="kanban-heading">
+
+                    <div>
+
+                        <span class="kanban-indicator soon-indicator"></span>
+
+                        <h3>Near Expiry</h3>
+
+                    </div>
+
+                    <span class="count-pill">
+                        {{ near_expiry|length }}
+                    </span>
+
+                </div>
+
+
+                <div
+                    class="kanban-cards"
+                    id="nearExpiryColumn"
+                >
+
+                    {% for item in near_expiry %}
+
+                        {{ product_card(item) }}
+
+                    {% else %}
+
+                        <div class="column-empty">
+
+                            <span>✓</span>
+
+                            <p>
+                                No products near expiry.
+                            </p>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </section>
+
+
+
+            <!-- EXPIRED -->
+
+            <section class="kanban-column">
+
+                <div class="kanban-heading">
+
+                    <div>
+
+                        <span class="kanban-indicator expired-indicator"></span>
+
+                        <h3>Expired</h3>
+
+                    </div>
+
+                    <span class="count-pill">
+                        {{ expired|length }}
+                    </span>
+
+                </div>
+
+
+                <div
+                    class="kanban-cards"
+                    id="expiredColumn"
+                >
+
+                    {% for item in expired %}
+
+                        {{ product_card(item) }}
+
+                    {% else %}
+
+                        <div class="column-empty">
+
+                            <span>✓</span>
+
+                            <p>
+                                No expired products.
+                            </p>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </section>
+
+
+
+            <!-- CONSUMED -->
+
+            <section class="kanban-column">
+
+                <div class="kanban-heading">
+
+                    <div>
+
+                        <span class="kanban-indicator consumed-indicator"></span>
+
+                        <h3>Consumed</h3>
+
+                    </div>
+
+                    <span class="count-pill">
+                        {{ consumed_items|length }}
+                    </span>
+
+                </div>
+
+
+                <div
+                    class="kanban-cards"
+                    id="consumedColumn"
+                >
+
+                    {% for item in consumed_items %}
+
+                        {{ product_card(item, true) }}
+
+                    {% else %}
+
+                        <div class="column-empty">
+
+                            <span>○</span>
+
+                            <p>
+                                No consumed products yet.
+                            </p>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            </section>
+
+        </div>
+
+
+
+        <p
+            id="noMatches"
+            class="empty-state no-matches"
+            hidden
+        >
+            No products match your search or selected category.
+        </p>
+
+    </section>
+
+</div>
+
+
+
+<!-- SEARCH, FILTER AND SORT -->
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const search = document.getElementById("searchProducts");
+
+    const category = document.getElementById("categoryFilter");
+
+    const sort = document.getElementById("sortProducts");
+
+    const noMatches = document.getElementById("noMatches");
+
+
+    const columns = [
+
+        document.getElementById("allProductsColumn"),
+
+        document.getElementById("nearExpiryColumn"),
+
+        document.getElementById("expiredColumn"),
+
+        document.getElementById("consumedColumn")
+
+    ].filter(Boolean);
+
+
+    if (!search || !category || !sort) {
+        return;
+    }
+
+
+    const cards = columns.flatMap(column =>
+
+        Array.from(
+            column.querySelectorAll(".product-card")
+        )
+
+    );
+
+
+    function updateProducts() {
+
+        const searchValue = search.value.trim().toLowerCase();
+
+        const categoryValue = category.value;
+
+
+        cards.forEach(card => {
+
+            const matchesName =
+                (card.dataset.name || "").includes(searchValue);
+
+
+            const matchesCategory =
+                !categoryValue ||
+                card.dataset.category === categoryValue;
+
+
+            card.hidden = !(matchesName && matchesCategory);
+
+        });
+
+
+        const visibleCards = cards.filter(card => !card.hidden);
+
+
+        if (noMatches) {
+
+            noMatches.hidden = visibleCards.length !== 0;
+
+        }
+
+
+        const mode = sort.value;
+
+
+        columns.forEach(column => {
+
+            const visibleInColumn = Array.from(
+
+                column.querySelectorAll(
+                    ".product-card:not([hidden])"
+                )
+
+            );
+
+
+            visibleInColumn.sort((a, b) => {
+
+                if (mode === "name") {
+
+                    return a.dataset.name.localeCompare(
+                        b.dataset.name
+                    );
+
+                }
+
+
+                if (mode === "newest") {
+
+                    return b.dataset.created.localeCompare(
+                        a.dataset.created
+                    );
+
+                }
+
+
+                return a.dataset.expiry.localeCompare(
+                    b.dataset.expiry
+                );
+
+            });
+
+
+            visibleInColumn.forEach(card => {
+
+                column.appendChild(card);
+
+            });
+
+        });
+
+    }
+
+
+    search.addEventListener("input", updateProducts);
+
+    category.addEventListener("change", updateProducts);
+
+    sort.addEventListener("change", updateProducts);
+
+});
+
+</script>
+
+{% endblock %}
