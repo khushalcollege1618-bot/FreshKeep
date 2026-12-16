@@ -11,6 +11,10 @@ from flask import current_app, g
 
 SCHEMA = [
 
+    # ------------------------------------------------
+    # USERS TABLE
+    # ------------------------------------------------
+
     """
     CREATE TABLE IF NOT EXISTS users (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -20,6 +24,10 @@ SCHEMA = [
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) ENGINE=InnoDB
     """,
+
+    # ------------------------------------------------
+    # INVENTORIES TABLE
+    # ------------------------------------------------
 
     """
     CREATE TABLE IF NOT EXISTS inventories (
@@ -37,6 +45,10 @@ SCHEMA = [
             ON DELETE CASCADE
     ) ENGINE=InnoDB
     """,
+
+    # ------------------------------------------------
+    # PANTRY ITEMS TABLE
+    # ------------------------------------------------
 
     """
     CREATE TABLE IF NOT EXISTS pantry_items (
@@ -87,6 +99,48 @@ SCHEMA = [
             ON DELETE SET NULL
     ) ENGINE=InnoDB
     """,
+
+    # ------------------------------------------------
+    # NOTIFICATION LOGS TABLE (NEW)
+    # ------------------------------------------------
+
+    """
+    CREATE TABLE IF NOT EXISTS notification_logs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+
+        user_id INT NOT NULL,
+        pantry_item_id INT NOT NULL,
+
+        reminder_stage VARCHAR(30) NOT NULL,
+        expiry_date DATE NOT NULL,
+
+        sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+        UNIQUE KEY unique_item_reminder (
+            pantry_item_id,
+            reminder_stage,
+            expiry_date
+        ),
+
+        INDEX idx_notification_user (user_id),
+        INDEX idx_notification_item (pantry_item_id),
+
+        CONSTRAINT fk_notification_user
+            FOREIGN KEY (user_id)
+            REFERENCES users(id)
+            ON DELETE CASCADE,
+
+        CONSTRAINT fk_notification_pantry_item
+            FOREIGN KEY (pantry_item_id)
+            REFERENCES pantry_items(id)
+            ON DELETE CASCADE
+
+    ) ENGINE=InnoDB
+    """,
+
+    # ------------------------------------------------
+    # API TOKENS TABLE
+    # ------------------------------------------------
 
     """
     CREATE TABLE IF NOT EXISTS api_tokens (
