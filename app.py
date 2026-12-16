@@ -107,14 +107,6 @@ def load_user(user_id):
 # DATABASE INITIALIZATION
 # ==================================================
 
-@app.before_request
-def setup_db():
-
-    if not getattr(app, "_initialized", False):
-        init_db()
-        app._initialized = True
-
-
 # ==================================================
 # GENERAL HELPERS
 # ==================================================
